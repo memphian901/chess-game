@@ -3,6 +3,9 @@ import { useState, useMemo, useCallback, useEffect } from 'react';
 import { Canvas } from '@react-three/fiber';
 import { OrbitControls, PerspectiveCamera, Environment, Text, Float } from '@react-three/drei';
 import { Piece } from './Piece';
+import { MusicPlayer } from './MusicPlayer';
+import { Decorations } from './Decorations';
+import { useSoundEffects } from '../hooks/useSoundEffects';
 import { motion, AnimatePresence } from 'motion/react';
 import { Trophy, RotateCcw, ChevronLeft, ChevronRight, Cpu, User } from 'lucide-react';
 import { getBestMove } from '../lib/chessAI';
@@ -55,12 +58,22 @@ export default function ChessGame() {
   const [capturedPieces, setCapturedPieces] = useState<{ w: string[], b: string[] }>({ w: [], b: [] });
   const [isAiMode, setIsAiMode] = useState(true);
   const [isAiThinking, setIsAiThinking] = useState(false);
+  const { playMove, playCapture, playCheck, playGameOver, playDraw } = useSoundEffects();
 
   const turn = game.turn();
   const isCheck = game.inCheck();
   const isGameOver = game.isGameOver();
   const isCheckmate = game.isCheckmate();
   const isDraw = game.isDraw();
+
+  useEffect(() => {
+    if (isGameOver) {
+      if (isCheckmate) playGameOver();
+      else if (isDraw) playDraw();
+    } else if (isCheck) {
+      playCheck();
+    }
+  }, [isGameOver, isCheckmate, isDraw, isCheck, playGameOver, playDraw, playCheck]);
 
   const updatePiecesAfterMove = useCallback((move: any) => {
     setPieces(prev => {
@@ -75,6 +88,7 @@ export default function ChessGame() {
 
       // 2. Handle the captured piece
       if (move.captured) {
+        playCapture();
         const capturedSquare = move.flags.includes('e') 
           ? (move.to[0] + move.from[1]) as Square 
           : move.to;
@@ -83,6 +97,8 @@ export default function ChessGame() {
         if (capturedPiece) {
           capturedPiece.currentSquare = null;
         }
+      } else {
+        playMove();
       }
 
       // 3. Handle castling
@@ -336,23 +352,11 @@ export default function ChessGame() {
           </group>
         ))}
 
-        {/* Atmospheric Elements (Inspired by image) */}
-        <Float speed={1.5} rotationIntensity={0.5} floatIntensity={0.5}>
-          <group position={[6, 0.5, -4]}>
-            {/* Coffee Cup */}
-            <mesh position={[0, 0, 0]}>
-              <cylinderGeometry args={[0.6, 0.4, 0.8, 32]} />
-              <meshStandardMaterial color="#ffffff" />
-            </mesh>
-            <mesh position={[0, 0.35, 0]}>
-              <cylinderGeometry args={[0.55, 0.55, 0.05, 32]} />
-              <meshStandardMaterial color="#4b3621" />
-            </mesh>
-          </group>
-        </Float>
+        {/* Ambient Decorations */}
+        <Decorations />
 
+        {/* Radio (Boxy shape) */}
         <group position={[-7, 0.5, -3]}>
-          {/* Radio (Boxy shape) */}
           <mesh castShadow>
             <boxGeometry args={[2, 1.2, 0.8]} />
             <meshStandardMaterial color="#d4af37" />
@@ -377,7 +381,8 @@ export default function ChessGame() {
           <p className="text-white/50 text-xs font-mono tracking-widest uppercase mt-1">Cozy Cafe Edition</p>
         </div>
 
-        <div className="flex gap-4 pointer-events-auto">
+        <div className="flex gap-4 pointer-events-auto items-center">
+          <MusicPlayer />
           <button 
             onClick={() => setIsAiMode(!isAiMode)}
             className={`p-3 border border-white/20 rounded-full text-white transition-all active:scale-95 flex items-center gap-2 ${isAiMode ? 'bg-amber-500/20 border-amber-500/50' : 'bg-white/10 hover:bg-white/20'}`}
